@@ -12,6 +12,7 @@ Projeto de Azure Functions em Python que reúne as funções do projeto **TAPRA6
 | `azure/function_app.py` | Todas as funções do projeto (tabela abaixo) |
 | `azure/static/dashboard.html` | Painel executivo (HTML, CSS e JS em um arquivo só) |
 | `azure/data/dados.json` | Dados **fictícios** do painel (12 meses, 5 regiões) |
+| `powerbi/Receita.pbip` | Painel executivo no Power BI (projeto PBIP), lendo os mesmos dados via `/api/dados` |
 | `scripts/gerar_dados.py` | Gera o `dados.json` de novo |
 | `sql/metrica_realizado_vs_orcado.sql` | Métrica de exemplo da camada Gold |
 
@@ -44,6 +45,16 @@ Depois abra:
 - Funções de teste: http://localhost:7071/api/http_trigger_Hello?name=Allan
 - Painel: http://localhost:7071/api/dashboard
 - Dados em JSON: http://localhost:7071/api/dados (filtro opcional: `?regiao=Sul`)
+
+## Painel no Power BI
+
+O projeto `powerbi/Receita.pbip` usa a mesma fonte do painel HTML: o parâmetro **UrlDados** aponta para `http://localhost:7071/api/dados`.
+
+1. Suba as funções (`func start` na pasta `azure`).
+2. Abra `powerbi/Receita.pbip` no Power BI Desktop e clique em **Atualizar**.
+3. Para usar a Function publicada ou o arquivo local, troque o parâmetro em **Transformar dados > Editar parâmetros** (ex.: `https://<sua-function-app>.azurewebsites.net/api/dados` ou `C:\...\azure\data\dados.json`).
+
+Se rodar `scripts/gerar_dados.py` de novo, basta atualizar o relatório: painel HTML e Power BI mostram os mesmos números. O modelo converte R$ mi para R$ e inadimplência de % para fração.
 
 Para publicar no Azure, use a extensão Azure Functions do VS Code (o `deploySubpath` já aponta para a pasta `azure`).
 

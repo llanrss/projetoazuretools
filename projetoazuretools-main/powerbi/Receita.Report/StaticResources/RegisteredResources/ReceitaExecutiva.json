@@ -1,0 +1,13 @@
+{
+  "name": "ReceitaExecutiva",
+  "dataColors": [
+    "#007F79",
+    "#CB8526",
+    "#385988",
+    "#57AAA0",
+    "#946843"
+  ],
+  "background": "#FFFFFF",
+  "foreground": "#142B42",
+  "tableAccent": "#007F79"
+}

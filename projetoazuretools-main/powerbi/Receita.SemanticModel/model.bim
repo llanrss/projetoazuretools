@@ -1,0 +1,327 @@
+{
+  "name": "Receita",
+  "compatibilityLevel": 1600,
+  "model": {
+    "culture": "pt-BR",
+    "sourceQueryCulture": "pt-BR",
+    "defaultPowerBIDataSourceVersion": "powerBI_V3",
+    "tables": [
+      {
+        "name": "Período",
+        "isHidden": false,
+        "columns": [
+          {
+            "name": "Mês",
+            "dataType": "string",
+            "sortByColumn": "Ordem",
+            "sourceColumn": "Mês",
+            "summarizeBy": "none"
+          },
+          {
+            "name": "Ordem",
+            "dataType": "int64",
+            "isHidden": true,
+            "sourceColumn": "Ordem",
+            "summarizeBy": "none"
+          }
+        ],
+        "partitions": [
+          {
+            "name": "Período",
+            "mode": "import",
+            "source": {
+              "type": "m",
+              "expression": [
+                "let",
+                "    Meses = DadosJson[meses],",
+                "    Dados = Table.FromColumns({Meses, {1..List.Count(Meses)}}, {\"Mês\", \"Ordem\"}),",
+                "    Tipos = Table.TransformColumnTypes(Dados, {{\"Mês\", type text}, {\"Ordem\", Int64.Type}})",
+                "in",
+                "    Tipos"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "name": "Receitas",
+        "isHidden": false,
+        "columns": [
+          {
+            "name": "Região",
+            "dataType": "string",
+            "sourceColumn": "Região",
+            "summarizeBy": "none"
+          },
+          {
+            "name": "Ordem",
+            "dataType": "int64",
+            "isHidden": true,
+            "sourceColumn": "Ordem",
+            "summarizeBy": "none"
+          },
+          {
+            "name": "Realizado",
+            "dataType": "double",
+            "isHidden": true,
+            "sourceColumn": "Realizado",
+            "summarizeBy": "none"
+          },
+          {
+            "name": "Orcado",
+            "dataType": "double",
+            "isHidden": true,
+            "sourceColumn": "Orcado",
+            "summarizeBy": "none"
+          },
+          {
+            "name": "Ticket",
+            "dataType": "double",
+            "isHidden": true,
+            "sourceColumn": "Ticket",
+            "summarizeBy": "none"
+          },
+          {
+            "name": "Inadimplencia",
+            "dataType": "double",
+            "isHidden": true,
+            "sourceColumn": "Inadimplencia",
+            "summarizeBy": "none"
+          }
+        ],
+        "partitions": [
+          {
+            "name": "Receitas",
+            "mode": "import",
+            "source": {
+              "type": "m",
+              "expression": [
+                "let",
+                "    Regioes = List.RemoveItems(DadosJson[regioes], {\"Todas\"}),",
+                "    Linhas = List.Combine(List.Transform(Regioes, (r) =>",
+                "        let Serie = Record.Field(DadosJson[series], r) in",
+                "        List.Transform({0..List.Count(DadosJson[meses]) - 1}, (i) => {",
+                "            r,",
+                "            i + 1,",
+                "            Number.Round(Serie[realizado]{i} * 1000000, 2),",
+                "            Number.Round(Serie[orcado]{i} * 1000000, 2),",
+                "            Serie[ticket]{i},",
+                "            Number.Round(Serie[inadimplencia]{i} / 100, 6)",
+                "        }))),",
+                "    Dados = Table.FromRows(Linhas, {\"Região\", \"Ordem\", \"Realizado\", \"Orcado\", \"Ticket\", \"Inadimplencia\"}),",
+                "    Tipos = Table.TransformColumnTypes(Dados, {{\"Região\", type text}, {\"Ordem\", Int64.Type}, {\"Realizado\", type number}, {\"Orcado\", type number}, {\"Ticket\", type number}, {\"Inadimplencia\", type number}})",
+                "in",
+                "    Tipos"
+              ]
+            }
+          }
+        ],
+        "measures": [
+          {
+            "name": "Receita realizada",
+            "expression": "IF(ISFILTERED(Receitas[Região]), SUM(Receitas[Realizado]), SUM(Brasil[Realizado]))",
+            "formatString": "\"R$\" #,0;-\"R$\" #,0",
+            "isHidden": false
+          },
+          {
+            "name": "Receita orçada",
+            "expression": "IF(ISFILTERED(Receitas[Região]), SUM(Receitas[Orcado]), SUM(Brasil[Orcado]))",
+            "formatString": "\"R$\" #,0;-\"R$\" #,0",
+            "isHidden": false
+          },
+          {
+            "name": "Meta atingida",
+            "expression": "DIVIDE([Receita realizada], [Receita orçada])",
+            "formatString": "0.0%",
+            "isHidden": false
+          },
+          {
+            "name": "Saldo vs. meta",
+            "expression": "[Receita realizada] - [Receita orçada]",
+            "formatString": "\"R$\" #,0;-\"R$\" #,0",
+            "isHidden": false
+          },
+          {
+            "name": "Ticket médio",
+            "expression": "VAR Regional = DIVIDE(SUM(Receitas[Realizado]), SUMX(Receitas, DIVIDE(Receitas[Realizado], Receitas[Ticket]))) RETURN IF(ISFILTERED(Receitas[Região]), Regional, DIVIDE(SUM(Brasil[Realizado]), SUMX(Brasil, DIVIDE(Brasil[Realizado], Brasil[Ticket]))))",
+            "formatString": "\"R$\" #,0;-\"R$\" #,0",
+            "isHidden": false
+          },
+          {
+            "name": "Inadimplência",
+            "expression": "IF(ISFILTERED(Receitas[Região]), DIVIDE(SUMX(Receitas, Receitas[Realizado] * Receitas[Inadimplencia]), SUM(Receitas[Realizado])), DIVIDE(SUMX(Brasil, Brasil[Realizado] * Brasil[Inadimplencia]), SUM(Brasil[Realizado])))",
+            "formatString": "0.0%",
+            "isHidden": false
+          },
+          {
+            "name": "Receita no mês",
+            "expression": "VAR MesAtual = MAX('Período'[Ordem]) RETURN CALCULATE([Receita realizada], KEEPFILTERS('Período'[Ordem] = MesAtual))",
+            "formatString": "\"R$\" #,0;-\"R$\" #,0",
+            "isHidden": false
+          },
+          {
+            "name": "Orçado no mês",
+            "expression": "VAR MesAtual = MAX('Período'[Ordem]) RETURN CALCULATE([Receita orçada], KEEPFILTERS('Período'[Ordem] = MesAtual))",
+            "formatString": "\"R$\" #,0;-\"R$\" #,0",
+            "isHidden": false
+          },
+          {
+            "name": "Meta no mês",
+            "expression": "VAR MesAtual = MAX('Período'[Ordem]) RETURN CALCULATE([Meta atingida], KEEPFILTERS('Período'[Ordem] = MesAtual))",
+            "formatString": "0.0%",
+            "isHidden": false
+          },
+          {
+            "name": "Ticket no mês",
+            "expression": "VAR MesAtual = MAX('Período'[Ordem]) RETURN CALCULATE([Ticket médio], KEEPFILTERS('Período'[Ordem] = MesAtual))",
+            "formatString": "\"R$\" #,0;-\"R$\" #,0",
+            "isHidden": false
+          },
+          {
+            "name": "Inadimplência no mês",
+            "expression": "VAR MesAtual = MAX('Período'[Ordem]) RETURN CALCULATE([Inadimplência], KEEPFILTERS('Período'[Ordem] = MesAtual))",
+            "formatString": "0.0%",
+            "isHidden": false
+          },
+          {
+            "name": "Situação da meta",
+            "expression": "VAR Atual = MAX('Período'[Ordem])\nVAR Rotulo = CALCULATE(SELECTEDVALUE('Período'[Mês]), 'Período'[Ordem] = Atual)\nVAR Saldo = [Receita no mês] - [Orçado no mês]\nVAR Montante = \"R$ \" & FORMAT(ABS(Saldo), \"#,0\", \"pt-BR\")\nRETURN Rotulo & \"  •  \" & SWITCH(TRUE(), ISBLANK([Meta no mês]), \"Sem meta cadastrada\", Saldo < 0, \"Faltaram \" & Montante & \" para a meta\", Saldo > 0, \"Meta superada em \" & Montante, \"Meta atingida\")",
+            "isHidden": false
+          }
+        ]
+      },
+      {
+        "name": "Brasil",
+        "isHidden": true,
+        "columns": [
+          {
+            "name": "Ordem",
+            "dataType": "int64",
+            "isHidden": true,
+            "sourceColumn": "Ordem",
+            "summarizeBy": "none"
+          },
+          {
+            "name": "Realizado",
+            "dataType": "double",
+            "isHidden": true,
+            "sourceColumn": "Realizado",
+            "summarizeBy": "none"
+          },
+          {
+            "name": "Orcado",
+            "dataType": "double",
+            "isHidden": true,
+            "sourceColumn": "Orcado",
+            "summarizeBy": "none"
+          },
+          {
+            "name": "Ticket",
+            "dataType": "double",
+            "isHidden": true,
+            "sourceColumn": "Ticket",
+            "summarizeBy": "none"
+          },
+          {
+            "name": "Inadimplencia",
+            "dataType": "double",
+            "isHidden": true,
+            "sourceColumn": "Inadimplencia",
+            "summarizeBy": "none"
+          }
+        ],
+        "partitions": [
+          {
+            "name": "Brasil",
+            "mode": "import",
+            "source": {
+              "type": "m",
+              "expression": [
+                "let",
+                "    Serie = Record.Field(DadosJson[series], \"Todas\"),",
+                "    Linhas = List.Transform({0..List.Count(DadosJson[meses]) - 1}, (i) => {",
+                "        i + 1,",
+                "        Number.Round(Serie[realizado]{i} * 1000000, 2),",
+                "        Number.Round(Serie[orcado]{i} * 1000000, 2),",
+                "        Serie[ticket]{i},",
+                "        Number.Round(Serie[inadimplencia]{i} / 100, 6)",
+                "    }),",
+                "    Dados = Table.FromRows(Linhas, {\"Ordem\", \"Realizado\", \"Orcado\", \"Ticket\", \"Inadimplencia\"}),",
+                "    Tipos = Table.TransformColumnTypes(Dados, {{\"Ordem\", Int64.Type}, {\"Realizado\", type number}, {\"Orcado\", type number}, {\"Ticket\", type number}, {\"Inadimplencia\", type number}})",
+                "in",
+                "    Tipos"
+              ]
+            }
+          }
+        ]
+      }
+    ],
+    "relationships": [
+      {
+        "name": "ReceitasPeriodo",
+        "fromTable": "Receitas",
+        "fromColumn": "Ordem",
+        "toTable": "Período",
+        "toColumn": "Ordem"
+      },
+      {
+        "name": "BrasilPeriodo",
+        "fromTable": "Brasil",
+        "fromColumn": "Ordem",
+        "toTable": "Período",
+        "toColumn": "Ordem"
+      }
+    ],
+    "annotations": [
+      {
+        "name": "PBI_QueryOrder",
+        "value": "[\"Período\",\"Receitas\",\"Brasil\"]"
+      },
+      {
+        "name": "__PBI_TimeIntelligenceEnabled",
+        "value": "0"
+      }
+    ],
+    "expressions": [
+      {
+        "name": "UrlDados",
+        "kind": "m",
+        "expression": [
+          "\"http://localhost:7071/api/dados\" meta [IsParameterQuery=true, Type=\"Text\", IsParameterQueryRequired=true]"
+        ],
+        "annotations": [
+          {
+            "name": "PBI_ResultType",
+            "value": "Text"
+          },
+          {
+            "name": "PBI_NavigationStepName",
+            "value": "Navegação"
+          }
+        ]
+      },
+      {
+        "name": "DadosJson",
+        "kind": "m",
+        "expression": [
+          "let",
+          "    // UrlDados aceita a rota da Azure Function (http...) ou o caminho do azure/data/dados.json",
+          "    Origem = if Text.StartsWith(UrlDados, \"http\") then Web.Contents(UrlDados) else File.Contents(UrlDados),",
+          "    Json = Json.Document(Origem, 65001)",
+          "in",
+          "    Json"
+        ],
+        "annotations": [
+          {
+            "name": "PBI_ResultType",
+            "value": "Record"
+          },
+          {
+            "name": "PBI_NavigationStepName",
+            "value": "Navegação"
+          }
+        ]
+      }
+    ]
+  }
+}
