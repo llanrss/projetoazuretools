@@ -1,0 +1,26 @@
+PAINEL EXECUTIVO DE RECEITA
+
+1. Extraia o ZIP inteiro, mantendo juntos Receita.pbip e as duas pastas do projeto.
+2. Abra Receita.pbip no Power BI Desktop.
+3. Na primeira abertura, selecione Página Inicial > Atualizar para carregar os dados incorporados.
+4. Para entregar em PBIX, use Arquivo > Salvar como e selecione Arquivo do Power BI (.pbix).
+
+Os filtros de mês e região controlam a página. Os cartões e as barras usam
+o último mês do período selecionado. A linha e a tabela exibem todos os meses
+selecionados. Sem filtro, os cartões mostram Out/26.
+
+Fonte: azure/data/dados.json, de Nov/25 a Out/26 (dados fictícios), lido pelo
+parâmetro UrlDados (Página Inicial > Transformar dados > Editar parâmetros):
+- padrão: http://localhost:7071/api/dados  (rode "func start" na pasta azure)
+- depois do deploy: https://<sua-function-app>.azurewebsites.net/api/dados
+- sem Azure: caminho completo do arquivo, ex. C:\...\azure\data\dados.json
+Os valores do JSON estão em R$ milhões e inadimplência em %; o modelo converte
+para R$ e fração.
+
+Em Out/26, sem filtro regional: R$ 4.200.000 realizados, R$ 4.372.500 orçados,
+96,1% da meta, diferença de R$ 172.500, ticket médio de R$ 1.240 e inadimplência de 3,4%.
+
+O consolidado sem filtro regional usa a série Todas do JSON. Nos recortes
+regionais, o ticket usa a quantidade estimada de transações (receita/ticket)
+e a inadimplência usa ponderação pela receita. O JSON não contém contagens
+de transações ou bases de inadimplência.
